@@ -6,6 +6,30 @@ A local OpenCode plugin that shows the Kimi Code subscription quota in the sideb
 
 The `/kimi-usage` command (also available in the command palette) forces a quota refresh and opens a window with details. If a model from the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, the command refreshes the quota of that provider. If another provider is selected, `kimi-code-plan-global` is used by default.
 
+## How it looks
+
+With a Kimi model selected, the sidebar block shows full details:
+
+```text
+Kimi subscription
+5 hours: 40% remaining
+■■■■■■□□□□
+Time until refresh: 1h 23m
+Window time: 14:32
+Monthly: 45% remaining
+Updated: 14:05
+```
+
+In compact mode (another model selected with `showWhenInactive: true`), only the essentials remain:
+
+```text
+Kimi subscription
+5 hours: 40% remaining
+Window time: 14:32
+```
+
+The title is bold (`text.base`), the body is muted (`text.muted`). The `/kimi-usage` command opens a dialog with the same full details.
+
 ## Configuration
 
 The only option is `showWhenInactive` (boolean, default `false`). The setting is read only from a separate file, `~/.config/opencode/kimi-usage.json`:
