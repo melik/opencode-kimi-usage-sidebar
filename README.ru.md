@@ -2,6 +2,8 @@
 
 # kimi-usage
 
+[![npm version](https://img.shields.io/npm/v/opencode-kimi-usage-sidebar.svg)](https://www.npmjs.com/package/opencode-kimi-usage-sidebar)
+
 Локальный плагин OpenCode, который показывает квоту подписки Kimi Code в sidebar рядом с чатом. При выборе провайдера `kimi-code-plan-cn` или `kimi-code-plan-global` отображает полную информацию. По умолчанию при выборе другой модели блок скрыт; настройка `showWhenInactive` включает для таких моделей компактный режим (процент остатка 5-часового окна и время окна). См. «Настройка».
 
 Команда `/kimi-usage` (также доступна в палитре команд) принудительно обновляет квоту и открывает окно с подробностями. Если выбрана модель провайдера `kimi-code-plan-cn` или `kimi-code-plan-global`, команда обновляет квоту именно этого провайдера. Если выбран другой провайдер, по умолчанию используется `kimi-code-plan-global`.
