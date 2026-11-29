@@ -4,6 +4,20 @@
   "description": "OpenCode plugin that shows the Kimi Code subscription quota in the sidebar",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=26.4.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melik/opencode-kimi-usage-sidebar.git"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "kimi",
+    "quota",
+    "sidebar"
+  ],
   "exports": {
     ".": "./index.ts",
     "./tui": "./tui.tsx",
@@ -26,15 +40,13 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@opencode/plugin": "^2.2.6"
-  },
   "peerDependencies": {
     "@opentui/core": ">=0.8.0",
     "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
   },
   "devDependencies": {
+    "@opencode/plugin": "^2.4.3",
     "@opentui/core": "0.8.3",
     "@opentui/solid": "0.8.3",
     "@types/node": "^26.6.11",
