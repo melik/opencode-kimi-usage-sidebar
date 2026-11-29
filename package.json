@@ -1,18 +1,39 @@
 {
-  "name": "opencode-kimi-usage",
-  "private": true,
+  "name": "opencode-kimi-usage-sidebar",
+  "version": "1.0.0",
+  "description": "OpenCode plugin that shows the Kimi Code subscription quota in the sidebar",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./index.ts",
     "./tui": "./tui.tsx",
     "./rpc": "./rpc.ts"
   },
+  "files": [
+    "index.ts",
+    "rpc.ts",
+    "usage.js",
+    "tui.tsx",
+    "tui-controller.tsx",
+    "i18n.ts",
+    "display.js",
+    "time-format.ts",
+    "refresh.ts",
+    "config.ts",
+    "README.ru.md"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@opencode/plugin": "^2.2.6"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "solid-js": ">=1.9.0"
+  },
   "devDependencies": {
-    "@opencode/plugin": "2.2.6",
-    "@opencode/theme": "2.2.6",
     "@opentui/core": "0.8.3",
     "@opentui/solid": "0.8.3",
     "bun-types": "1.4.5",
