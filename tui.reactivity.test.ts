@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, test, vi } from "vitest"
 // @ts-expect-error - bun resolves the "solid-js" entry to its server build (createEffect no-op);
 // the client build subpath ships no type declarations.
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, Show } from "solid-js/dist/solid.js"
@@ -11,12 +11,14 @@ import type { Accessor, Setter, TuiControllerDeps } from "./tui-controller"
 // irrelevant to the effects under test: api.get call counts, AbortSignals, and clock
 // start/stop. solid-js resolves to its server build under bun's node condition (where
 // createEffect is a no-op), so the client build is imported directly.
-const jsx = (type: unknown, props: unknown) => ({ type, props })
-const jsxRuntime = { jsx, jsxs: jsx, jsxDEV: jsx, Fragment: Symbol("Fragment") }
+const { jsxRuntime } = vi.hoisted(() => {
+  const jsx = (type: unknown, props: unknown) => ({ type, props })
+  return { jsxRuntime: { jsx, jsxs: jsx, jsxDEV: jsx, Fragment: Symbol("Fragment") } }
+})
 
-mock.module("@opentui/solid", () => jsxRuntime)
-mock.module("@opentui/solid/jsx-runtime", () => jsxRuntime)
-mock.module("@opentui/solid/jsx-dev-runtime", () => jsxRuntime)
+vi.mock("@opentui/solid", () => jsxRuntime)
+vi.mock("@opentui/solid/jsx-runtime", () => jsxRuntime)
+vi.mock("@opentui/solid/jsx-dev-runtime", () => jsxRuntime)
 
 const { createTuiController } = await import("./tui-controller")
 
@@ -176,7 +178,7 @@ afterEach(() => {
 })
 
 afterAll(() => {
-  mock.restore()
+  vi.restoreAllMocks()
 })
 
 test("switching between non-Kimi providers does not re-run the polling effect", async () => {

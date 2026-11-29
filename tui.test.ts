@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, jest, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, test, vi } from "vitest"
 import { type Snapshot } from "./i18n"
 import { startDisplayClock } from "./refresh"
 import type { Accessor, Setter, TuiControllerDeps } from "./tui-controller"
@@ -52,12 +52,14 @@ function disposeEffect(effect: Effect) {
   for (let index = effect.cleanups.length - 1; index >= 0; index--) effect.cleanups[index]()
 }
 
-const jsx = (type: unknown, props: unknown) => ({ type, props })
-const jsxRuntime = { jsx, jsxs: jsx, jsxDEV: jsx, Fragment: Symbol("Fragment") }
+const { jsxRuntime } = vi.hoisted(() => {
+  const jsx = (type: unknown, props: unknown) => ({ type, props })
+  return { jsxRuntime: { jsx, jsxs: jsx, jsxDEV: jsx, Fragment: Symbol("Fragment") } }
+})
 
-mock.module("@opentui/solid", () => jsxRuntime)
-mock.module("@opentui/solid/jsx-runtime", () => jsxRuntime)
-mock.module("@opentui/solid/jsx-dev-runtime", () => jsxRuntime)
+vi.mock("@opentui/solid", () => jsxRuntime)
+vi.mock("@opentui/solid/jsx-runtime", () => jsxRuntime)
+vi.mock("@opentui/solid/jsx-dev-runtime", () => jsxRuntime)
 
 const { createTuiController } = await import("./tui-controller")
 
@@ -233,7 +235,7 @@ async function exhaustRpcUnavailable(current: Harness, start: number) {
     call.result.reject({ type: "rpc.unavailable", message: "RPC is unavailable: kimi-usage" })
     await flushPromises()
     if (attempt < delays.length) {
-      jest.advanceTimersByTime(delays[attempt])
+      vi.advanceTimersByTime(delays[attempt])
       await flushPromises()
     }
   }
@@ -249,7 +251,7 @@ afterEach(() => {
 })
 
 afterAll(() => {
-  mock.restore()
+  vi.restoreAllMocks()
 })
 
 test("same-provider remount preserves loaded data and stale fallback", async () => {
@@ -304,7 +306,7 @@ test("old instance cleanup suppresses its own late response", async () => {
 })
 
 test("manual retry survives a sidebar remount and cannot overwrite its newer result", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     harness = await createHarness()
     const disposeOld = harness.mount()
@@ -322,7 +324,7 @@ test("manual retry survives a sidebar remount and cannot overwrite its newer res
     await flushPromises()
     expect(harness.snapshot()).toEqual(background)
 
-    jest.advanceTimersByTime(250)
+    vi.advanceTimersByTime(250)
     await flushPromises()
     expect(harness.calls).toHaveLength(4)
     const manual = snapshot(3000, 0.75)
@@ -332,7 +334,7 @@ test("manual retry survives a sidebar remount and cannot overwrite its newer res
     expect(harness.alerts.map(({ message }) => message)).toEqual(["ok:3000"])
     expect(harness.snapshot()).toEqual(background)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
@@ -435,7 +437,7 @@ test("a resolved non-ok initial snapshot still completes the initial refresh", a
 })
 
 test("plugin.updated retries exhausted rpc.unavailable without duplicates until recovery succeeds", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     harness = await createHarness()
     harness.emitPluginUpdated()
@@ -467,12 +469,12 @@ test("plugin.updated retries exhausted rpc.unavailable without duplicates until 
     harness.emitPluginUpdated()
     expect(harness.calls).toHaveLength(11)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("plugin.updated cannot recover a cleaned-up effect", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     harness = await createHarness()
     const dispose = harness.mount()
@@ -483,12 +485,12 @@ test("plugin.updated cannot recover a cleaned-up effect", async () => {
     harness.emitPluginUpdated()
     expect(harness.calls).toHaveLength(5)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("setup disposal unsubscribes plugin.updated recovery", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     harness = await createHarness()
     harness.mount()
@@ -500,12 +502,12 @@ test("setup disposal unsubscribes plugin.updated recovery", async () => {
     harness.emitPluginUpdated()
     expect(harness.calls).toHaveLength(5)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("manual rpc.unavailable for the active provider arms recovery tied to the polling effect", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     harness = await createHarness()
     const dispose = harness.mount()
@@ -535,20 +537,20 @@ test("manual rpc.unavailable for the active provider arms recovery tied to the p
     harness.emitPluginUpdated()
     expect(harness.calls).toHaveLength(7)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("publishing a snapshot refreshes now", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
-    jest.setSystemTime(1_000_000)
+    vi.setSystemTime(1_000_000)
     harness = await createHarness()
     harness.mount()
     expect(harness.now()).toBe(1_000_000)
 
     // Stay below the 60s display-clock interval so only publication can update now.
-    jest.advanceTimersByTime(30_000)
+    vi.advanceTimersByTime(30_000)
     expect(harness.now()).toBe(1_000_000)
 
     const loaded = snapshot(60_000)
@@ -558,17 +560,17 @@ test("publishing a snapshot refreshes now", async () => {
     expect(harness.snapshot()).toEqual(loaded)
     expect(harness.now()).toBe(1_030_000)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("compact mode refreshes now without a display clock", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
-    jest.setSystemTime(2_000_000)
+    vi.setSystemTime(2_000_000)
     harness = await createHarness({ config: { showWhenInactive: true } })
     harness.setProvider("anthropic")
-    jest.setSystemTime(2_030_000)
+    vi.setSystemTime(2_030_000)
     harness.mount()
 
     expect(harness.calls).toHaveLength(1)
@@ -582,7 +584,7 @@ test("compact mode refreshes now without a display clock", async () => {
     expect(harness.snapshot()).toEqual(loaded)
     expect(harness.now()).toBe(2_030_000)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 

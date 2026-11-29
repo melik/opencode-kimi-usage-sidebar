@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { createI18n, resolveLanguage, systemLocale, type Snapshot } from "./i18n"
 import { quotaBar } from "./display.js"
 import { createDateFormatter, localeHour12, macHour12, systemTimeLocale } from "./time-format"

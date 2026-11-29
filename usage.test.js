@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test"
+import { describe, expect, test, vi } from "vitest"
 import { createServer } from "node:http"
 import { createUsageService, parseUsage } from "./usage.js"
 import { quotaBar } from "./display.js"
@@ -119,7 +119,7 @@ describe("Kimi usage", () => {
   })
 
   test("cancels the response body when the request is not ok", async () => {
-    const cancel = mock(() => Promise.resolve())
+    const cancel = vi.fn(() => Promise.resolve())
     const service = createUsageService({
       getKey: () => "fake-key",
       fetcher: async () => ({ ok: false, status: 500, body: { cancel } }),
@@ -134,7 +134,7 @@ describe("Kimi usage", () => {
     const onUnhandled = (reason) => unhandled.push(reason)
     process.on("unhandledRejection", onUnhandled)
     try {
-      const cancel = mock(() => Promise.reject(new Error("stream closed")))
+      const cancel = vi.fn(() => Promise.reject(new Error("stream closed")))
       const service = createUsageService({
         getKey: () => "fake-key",
         fetcher: async () => ({ ok: false, status: 500, body: { cancel } }),

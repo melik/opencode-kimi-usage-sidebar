@@ -1,4 +1,4 @@
-import { expect, jest, test } from "bun:test"
+import { expect, test, vi } from "vitest"
 import { createInitialRefreshPolicy, isRpcUnavailable, retryOnRpcUnavailable, startDisplayClock } from "./refresh"
 import { createUsageService } from "./usage.js"
 
@@ -64,20 +64,20 @@ test("a failed initial refresh returns stale data with an error status", async (
 })
 
 test("the display clock ticks every minute and stops on cleanup", () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     let ticks = 0
     const stop = startDisplayClock(() => ticks++)
     expect(ticks).toBe(1)
-    jest.advanceTimersByTime(59_999)
+    vi.advanceTimersByTime(59_999)
     expect(ticks).toBe(1)
-    jest.advanceTimersByTime(1)
+    vi.advanceTimersByTime(1)
     expect(ticks).toBe(2)
     stop()
-    jest.advanceTimersByTime(120_000)
+    vi.advanceTimersByTime(120_000)
     expect(ticks).toBe(2)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
@@ -141,7 +141,7 @@ test("retries transient rpc.unavailable errors until ready and stops on non-tran
 })
 
 test("aborting the signal during a retry sleep rejects with an abort error and stops retrying", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     const controller = new AbortController()
     let attempts = 0
@@ -158,12 +158,12 @@ test("aborting the signal during a retry sleep rejects with an abort error and s
     await expect(result).rejects.toMatchObject({ name: "AbortError" })
     expect(attempts).toBe(1)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })
 
 test("does not retry once the signal is already aborted", async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   try {
     const controller = new AbortController()
     controller.abort()
@@ -179,6 +179,6 @@ test("does not retry once the signal is already aborted", async () => {
     ).rejects.toMatchObject({ name: "AbortError" })
     expect(attempts).toBe(0)
   } finally {
-    jest.useRealTimers()
+    vi.useRealTimers()
   }
 })

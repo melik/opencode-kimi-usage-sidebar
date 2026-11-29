@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { createDateFormatter, localeHour12, systemHour12, systemTimeLocale } from "./time-format"
 
