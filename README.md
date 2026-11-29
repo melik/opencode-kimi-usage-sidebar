@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/opencode-kimi-usage-sidebar.svg)](https://www.npmjs.com/package/opencode-kimi-usage-sidebar)
 
-[Русская версия](README.ru.md)
+[Русская версия](https://github.com/melik/opencode-kimi-usage-sidebar/blob/main/README.ru.md)
 
 A local OpenCode plugin that shows the Kimi Code subscription quota in the sidebar next to the chat. When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, it displays full information. By default, the block is hidden when another model is selected; the `showWhenInactive` setting enables a compact mode for such models (percentage of the 5-hour window remaining and the window time). See "Configuration".
 
