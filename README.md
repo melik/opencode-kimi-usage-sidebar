@@ -1,79 +1,81 @@
+**Russian version:** [README.ru.md](README.ru.md)
+
 # kimi-usage
 
-Локальный плагин OpenCode, который показывает квоту подписки Kimi Code в sidebar рядом с чатом. При выборе провайдера `kimi-code-plan-cn` или `kimi-code-plan-global` отображает полную информацию. По умолчанию при выборе другой модели блок скрыт; настройка `showWhenInactive` включает для таких моделей компактный режим (процент остатка 5-часового окна и время окна). См. «Настройка».
+A local OpenCode plugin that shows the Kimi Code subscription quota in the sidebar next to the chat. When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, it displays full information. By default, the block is hidden when another model is selected; the `showWhenInactive` setting enables a compact mode for such models (percentage of the 5-hour window remaining and the window time). See "Configuration".
 
-Команда `/kimi-usage` (также доступна в палитре команд) принудительно обновляет квоту и открывает окно с подробностями. Если выбрана модель провайдера `kimi-code-plan-cn` или `kimi-code-plan-global`, команда обновляет квоту именно этого провайдера. Если выбран другой провайдер, по умолчанию используется `kimi-code-plan-global`.
+The `/kimi-usage` command (also available in the command palette) forces a quota refresh and opens a window with details. If a model from the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, the command refreshes the quota of that provider. If another provider is selected, `kimi-code-plan-global` is used by default.
 
-## Настройка
+## Configuration
 
-Единственная опция — `showWhenInactive` (boolean, по умолчанию `false`). Настройка читается только из отдельного файла `~/.config/opencode/kimi-usage.json`:
+The only option is `showWhenInactive` (boolean, default `false`). The setting is read only from a separate file, `~/.config/opencode/kimi-usage.json`:
 
 ```json
 { "showWhenInactive": true }
 ```
 
-- По умолчанию (файла нет или `{ "showWhenInactive": false }`) блок отображается только при выборе модели подписки Kimi (`kimi-code-plan-cn` / `kimi-code-plan-global`) в полном режиме. При выборе любой другой модели блок целиком скрыт, а опрос и API-запросы не выполняются.
-- При `{ "showWhenInactive": true }` для Kimi-моделей показывается полный режим, а для остальных — компактный, и опрос продолжается.
+- By default (the file is missing or `{ "showWhenInactive": false }`), the block is shown only when a Kimi subscription model (`kimi-code-plan-cn` / `kimi-code-plan-global`) is selected, in full mode. When any other model is selected, the block is hidden entirely, and no polling or API requests are performed.
+- With `{ "showWhenInactive": true }`, Kimi models show full mode, while other models show compact mode, and polling continues.
 
-Опция читается при загрузке плагина; после изменения выполните `/reload`. Команда `/kimi-usage` работает всегда и показывает полные детали.
+The option is read when the plugin loads; after changing it, run `/reload`. The `/kimi-usage` command always works and shows full details.
 
-## Как работает
+## How it works
 
-Плагин состоит из двух частей, общающихся через RPC (`@opencode/plugin/rpc`):
+The plugin consists of two parts that communicate via RPC (`@opencode/plugin/rpc`):
 
-- **Серверная часть** (`index.ts` + `rpc.ts` + `usage.js`) — регистрирует RPC-метод `kimi-usage.get`, запрашивает API и кеширует результаты.
-- **TUI-часть** (`tui.tsx` + `tui-controller.tsx` + `i18n.ts` + `display.js` + `time-format.ts` + `refresh.ts` + `config.ts`) — добавляет блок в `sidebar.content`, подписывается на выбранную модель и вызывает серверный метод.
+- **Server side** (`index.ts` + `rpc.ts` + `usage.js`): registers the `kimi-usage.get` RPC method, requests the API, and caches results.
+- **TUI side** (`tui.tsx` + `tui-controller.tsx` + `i18n.ts` + `display.js` + `time-format.ts` + `refresh.ts` + `config.ts`): adds the block to `sidebar.content`, subscribes to the selected model, and calls the server method.
 
-### Серверная часть
+### Server side
 
-- Ключ берётся из переменной окружения `KIMI_API_KEY` процесса сервера OpenCode. Ключи, сохранённые в конфиге OpenCode, не используются. Ключ нигде не записывается на диск плагином и не передаётся в TUI.
+- The key is taken from the `KIMI_API_KEY` environment variable of the OpenCode server process. Keys saved in the OpenCode config are not used. The plugin never writes the key to disk and never passes it to the TUI.
 - Endpoints:
-  - `https://api.kimi.com/coding/v1/usages` — для `kimi-code-plan-cn`;
-  - `https://api.kimi.ai/coding/v1/usages` — для `kimi-code-plan-global`.
-- Из ответа читаются `usages.limit_5h` (обязательное), `usages.limit_month_total` и `usages.limit_month_code` (опциональные), а также `reset_time` ближайшего окна. Некорректный ответ приводит к статусу ошибки, а не к искажённому показу.
-- Кеш хранится **отдельно для каждого провайдера** и живёт 2 минуты. Пока свежие данные не устарели, сервер не делает новых запросов; одновременные вызовы объединяются в один HTTP-запрос.
-- Статусы: `ok`, `loading`, `missing_key` (нет `KIMI_API_KEY`), `unauthorized` (401/403), `unavailable` (сеть или некорректный ответ). При ошибке сохраняется последнее успешное значение, но экран помечается «данные устарели».
-- Таймаут запроса — 8 секунд, редиректы запрещены (`redirect: "error"`).
+  - `https://api.kimi.com/coding/v1/usages` for `kimi-code-plan-cn`;
+  - `https://api.kimi.ai/coding/v1/usages` for `kimi-code-plan-global`.
+- The response is read for `usages.limit_5h` (required), `usages.limit_month_total` and `usages.limit_month_code` (optional), as well as the `reset_time` of the nearest window. A malformed response results in an error status rather than a distorted display.
+- The cache is kept **separately for each provider** and lives for 2 minutes. While the fresh data has not expired, the server makes no new requests; concurrent calls are merged into a single HTTP request.
+- Statuses: `ok`, `loading`, `missing_key` (no `KIMI_API_KEY`), `unauthorized` (401/403), `unavailable` (network or malformed response). On error, the last successful value is kept, but the screen is marked "data is stale".
+- The request timeout is 8 seconds, and redirects are disabled (`redirect: "error"`).
 
-### TUI-часть
+### TUI side
 
-- По умолчанию показывается только при выборе провайдера из подписки Kimi. При `showWhenInactive: true` показывается всегда: полный режим для Kimi, компактный для остальных.
-- При выборе провайдера `kimi-code-plan-cn` или `kimi-code-plan-global` (полный режим, `details`):
-  - процент остатка 5-часового окна и полоса из символов `■` (использовано) / `□` (осталось);
-  - «Время окна» — момент сброса 5-часового окна;
-  - обратный отсчёт «До обновления» — только если использовано больше 50% окна и время сброса известно;
-  - месячная квота (общая), если сервер её вернул;
-  - время последнего обновления.
-- При выборе другого провайдера (компактный режим, `compactDetails`): только процент остатка 5-часового окна и «Время окна»; без полосы, месячных квот и обратного отсчёта.
-- В компактном режиме (выбран не-Kimi провайдер) блок целиком скрыт, если статус `missing_key` (нет `KIMI_API_KEY`) или `unauthorized` (HTTP 401/403).
-- Первый показ каждого провайдера в новом TUI **обходит кеш** и приводит к принудительному запросу к серверу. Дальше данные обновляются автоматически раз в 2 минуты.
-- Минутные «часы» (`startDisplayClock`) запускаются только при выборе провайдера Kimi; обратный отсчёт пересчитывается ими раз в минуту, не тикает в компактном режиме и не вызывает API.
-- Часы и дата следуют системным настройкам: на macOS 12- или 24-часовой формат определяется асинхронно через `osascript` (`execFile`, не блокирует TUI); если результат недоступен — по циклу часов системной локали (`LC_ALL`, `LC_TIME`, `LANG`, затем локаль `Intl`). Секунды не показываются; если метка сегодняшняя — отображается только время, для прошлого — дата в числовом формате по системной локали (`Intl.DateTimeFormat`, кешируется на день).
-- Заголовок выделен жирным цветом темы (`text.base`), тело приглушённым (`text.muted`).
+- By default, it is shown only when a Kimi subscription provider is selected. With `showWhenInactive: true` it is always shown: full mode for Kimi, compact mode for the rest.
+- When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected (full mode, `details`):
+  - the percentage of the 5-hour window remaining and a bar of `■` (used) / `□` (remaining) characters;
+  - "Window time": the moment the 5-hour window resets;
+  - an "Until refresh" countdown, only if more than 50% of the window has been used and the reset time is known;
+  - the monthly quota (total), if the server returned it;
+  - the time of the last refresh.
+- When another provider is selected (compact mode, `compactDetails`): only the percentage of the 5-hour window remaining and "Window time"; no bar, monthly quotas, or countdown.
+- In compact mode (a non-Kimi provider is selected), the block is hidden entirely if the status is `missing_key` (no `KIMI_API_KEY`) or `unauthorized` (HTTP 401/403).
+- The first display of each provider in a new TUI **bypasses the cache** and triggers a forced request to the server. After that, data is refreshed automatically every 2 minutes.
+- The minute "clock" (`startDisplayClock`) starts only when a Kimi provider is selected; it recalculates the countdown once a minute, does not tick in compact mode, and does not call the API.
+- The clock and date follow system settings: on macOS, the 12- or 24-hour format is determined asynchronously via `osascript` (`execFile`, does not block the TUI); if the result is unavailable, it falls back to the hour cycle of the system locale (`LC_ALL`, `LC_TIME`, `LANG`, then the `Intl` locale). Seconds are not shown; if the timestamp is from today, only the time is displayed, while for a past time the date is shown in numeric format according to the system locale (`Intl.DateTimeFormat`, cached for the day).
+- The title is highlighted in the theme's bold color (`text.base`), and the body in a muted one (`text.muted`).
 
-## Язык интерфейса
+## Interface language
 
-Русский или английский, по локали процесса TUI: `LC_ALL`, затем `LC_MESSAGES`, затем `LANG` (см. `i18n.ts`). Локали, не начинающиеся с `ru`, дают английский.
+Russian or English, based on the TUI process locale: `LC_ALL`, then `LC_MESSAGES`, then `LANG` (see `i18n.ts`). Locales that do not start with `ru` give English.
 
-## Структура файлов
+## File structure
 
-| Файл | Назначение |
+| File | Purpose |
 | --- | --- |
-| `index.ts` | регистрация серверного плагина и обработчика RPC |
-| `rpc.ts` | схема RPC-метода `kimi-usage.get` (вход, выход, статусы) |
-| `usage.js` | endpoints, парсинг ответа, кеш и сервис опроса |
-| `tui.tsx` | адаптер: чтение конфига, создание i18n, вызов контроллера TUI |
-| `tui-controller.tsx` | оркестрация: состояние и обновление, recovery, команда `/kimi-usage`, рендер блока sidebar |
-| `i18n.ts` | переводы RU/EN, форматирование времени и подписей, компактный и полный режимы |
-| `display.js` | полоса квоты `■■■□□□□□□□` |
-| `time-format.ts` | системный 12/24-часовой формат и формат даты |
-| `refresh.ts` | политика «первый показ — принудительное обновление» и минутные часы |
-| `config.ts` | настройка `showWhenInactive` (чтение `kimi-usage.json`) |
-| `*.test.js`, `*.test.ts` | проверки парсинга, отображения, кеша, конфига и локали |
+| `index.ts` | registration of the server plugin and the RPC handler |
+| `rpc.ts` | schema of the `kimi-usage.get` RPC method (input, output, statuses) |
+| `usage.js` | endpoints, response parsing, cache, and polling service |
+| `tui.tsx` | adapter: reads the config, creates i18n, invokes the TUI controller |
+| `tui-controller.tsx` | orchestration: state and refresh, recovery, `/kimi-usage` command, sidebar block rendering |
+| `i18n.ts` | RU/EN translations, time and label formatting, compact and full modes |
+| `display.js` | quota bar `■■■□□□□□□□` |
+| `time-format.ts` | system 12/24-hour format and date format |
+| `refresh.ts` | "first display forces a refresh" policy and the minute clock |
+| `config.ts` | `showWhenInactive` setting (reads `kimi-usage.json`) |
+| `*.test.js`, `*.test.ts` | tests for parsing, display, cache, config, and locale |
 
-## Разработка
+## Development
 
-- Зависимости SDK закреплены в `devDependencies` корневого `package.json` (`@opencode/plugin`, `@opencode/theme` и др.). Установка: `bun install` из корня проекта.
-- Тесты: `bun test`.
-- Проверка типов: `bun run typecheck` (скрипт `tsc --noEmit`).
-- Это самостоятельный проект плагина, а не каталог внутри `plugins/`; после правок перезапустите OpenCode или выполните `/reload`.
+- SDK dependencies are pinned in the root `package.json` `devDependencies` (`@opencode/plugin`, `@opencode/theme`, etc.). Install: `bun install` from the project root.
+- Tests: `bun test`.
+- Type checking: `bun run typecheck` (the `tsc --noEmit` script).
+- This is a standalone plugin project, not a directory inside `plugins/`; after edits, restart OpenCode or run `/reload`.
