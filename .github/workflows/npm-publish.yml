@@ -4,6 +4,10 @@ on:
   push:
     tags: ['*']
 
+concurrency:
+  group: npm-publish-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   id-token: write  # Required for OIDC
   contents: read
@@ -11,6 +15,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,8 +28,9 @@ jobs:
           package-manager-cache: false
 
       - name: Check tag matches package version
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          TAG="${{ github.ref_name }}"
           VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG" != "$VERSION" ]; then
             echo "::error::Tag '$TAG' does not match package.json version '$VERSION'"
@@ -34,7 +40,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test
+        run: npm test
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Check package contents
+        run: npm pack --dry-run
+
       - name: Publish
         run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
