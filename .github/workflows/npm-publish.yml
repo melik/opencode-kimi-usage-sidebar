@@ -82,5 +82,6 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Publish
-        run: npm publish dist/*.tgz
+      - name: Stage release
+        # Maintainer approves out of band via: npm stage approve <stage-id>
+        run: npm stage publish dist/*.tgz
