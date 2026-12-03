@@ -84,4 +84,4 @@ jobs:
 
       - name: Stage release
         # Maintainer approves out of band via: npm stage approve <stage-id>
-        run: npm stage publish dist/*.tgz
+        run: npm stage publish ./dist/*.tgz
