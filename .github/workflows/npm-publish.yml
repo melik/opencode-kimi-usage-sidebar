@@ -9,13 +9,15 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  id-token: write  # Required for OIDC
   contents: read
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,7 +26,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
       - name: Check tag matches package version
@@ -46,8 +47,40 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Check package contents
-        run: npm pack --dry-run
+      - name: Pack
+        run: |
+          mkdir -p dist
+          npm pack --pack-destination ./dist
+
+      - name: Upload package tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-tarball
+          path: dist/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm-release
+    timeout-minutes: 15
+    permissions:
+      id-token: write  # Required for OIDC
+      actions: read
+      contents: read
+    steps:
+      - name: Download package tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: package-tarball
+          path: dist
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Publish
-        run: npm publish
+        run: npm publish dist/*.tgz
