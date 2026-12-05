@@ -1,6 +1,6 @@
 {
   "name": "opencode-kimi-usage-sidebar",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "OpenCode plugin that shows the Kimi Code subscription quota in the sidebar",
   "license": "MIT",
   "type": "module",
