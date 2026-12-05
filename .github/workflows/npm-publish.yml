@@ -2,7 +2,7 @@ name: npm publish
 
 on:
   push:
-    tags: ['*']
+    tags: ['v*']
 
 concurrency:
   group: npm-publish-${{ github.repository }}-${{ github.ref }}
@@ -33,8 +33,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "::error::Tag '$TAG' does not match package.json version '$VERSION'"
+          EXPECTED_TAG="v$VERSION"
+          if [ "$TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::Tag '$TAG' does not match expected tag '$EXPECTED_TAG' (package.json version '$VERSION')"
             exit 1
           fi
 
