@@ -34,16 +34,17 @@ The title is bold (`text.base`), the body is muted (`text.muted`). The `/kimi-us
 
 ## Configuration
 
-The only option is `showWhenInactive` (boolean, default `false`). The setting is read only from a separate file, `~/.config/opencode/kimi-usage.json`:
+The settings are read only from a separate file, `~/.config/opencode/kimi-usage.json`. Two options are supported: `showWhenInactive` (boolean, default `false`) and `locale` (optional string):
 
 ```json
-{ "showWhenInactive": true }
+{ "showWhenInactive": true, "locale": "ru-RU" }
 ```
 
 - By default (the file is missing or `{ "showWhenInactive": false }`), the block is shown only when a Kimi subscription model (`kimi-code-plan-cn` / `kimi-code-plan-global`) is selected, in full mode. When any other model is selected, the block is hidden entirely, and no polling or API requests are performed.
 - With `{ "showWhenInactive": true }`, Kimi models show full mode, while other models show compact mode, and polling continues.
+- `locale` sets the BCP 47 locale for date and time formatting (for example, `"ru-RU"` or `"en-US"`). Without `locale` (if it is omitted, empty, whitespace-only, or not a string), it is treated as `undefined` and formatting uses the `Intl` runtime default locale. If a non-empty string is not a valid BCP 47 tag (for example, `"en_US"`), formatting falls back to the `Intl` runtime default. Custom OS format overrides are not read or guaranteed, and the runtime default may differ from OS settings; set `locale` explicitly for a predictable format.
 
-The option is read when the plugin loads; after changing it, run `/reload`. The `/kimi-usage` command always works and shows full details.
+Both options are read when the plugin loads; after changing the file, run `/reload`. The `/kimi-usage` command always works and shows full details.
 
 ## How it works
 
@@ -76,12 +77,12 @@ The plugin consists of two parts that communicate via RPC (`@opencode/plugin/rpc
 - In compact mode (a non-Kimi provider is selected), the block is hidden entirely if the status is `missing_key` (no `KIMI_API_KEY`) or `unauthorized` (HTTP 401/403).
 - The first display of each provider in a new TUI **bypasses the cache** and triggers a forced request to the server. After that, data is refreshed automatically every 2 minutes.
 - The minute "clock" (`startDisplayClock`) starts only when a Kimi provider is selected; it recalculates the countdown once a minute, does not tick in compact mode, and does not call the API.
-- The clock and date follow system settings: on macOS, the 12- or 24-hour format is determined asynchronously via `osascript` (`execFile`, does not block the TUI); if the result is unavailable, it falls back to the hour cycle of the system locale (`LC_ALL`, `LC_TIME`, `LANG`, then the `Intl` locale). Seconds are not shown; if the timestamp is from today, only the time is displayed, while for a past time the date is shown in numeric format according to the system locale (`Intl.DateTimeFormat`, cached for the day).
+- Dates and times are formatted with `Intl.DateTimeFormat` using the optional `locale` from `kimi-usage.json` (or the `Intl` runtime default when `locale` is unset or invalid). If the timestamp falls on the same local day as the current time, only `{ timeStyle: "short" }` is used; for any other local day, `{ dateStyle: "short", timeStyle: "short" }` is used. Seconds are not added explicitly; the exact output (including the 12/24-hour cycle) is determined by `Intl`, with no `hourCycle` setting or OS-specific detection.
 - The title is highlighted in the theme's bold color (`text.base`), and the body in a muted one (`text.muted`).
 
 ## Interface language
 
-Russian or English, based on the TUI process locale: `LC_ALL`, then `LC_MESSAGES`, then `LANG` (see `i18n.ts`). Locales that do not start with `ru` give English.
+Russian or English, based on the TUI process locale: `LC_ALL`, then `LC_MESSAGES`, then `LANG` (see `i18n.ts`). Locales that do not start with `ru` give English. The interface language is independent of the `locale` option in `kimi-usage.json`, which affects only date/time formatting.
 
 ## File structure
 
@@ -94,9 +95,9 @@ Russian or English, based on the TUI process locale: `LC_ALL`, then `LC_MESSAGES
 | `tui-controller.tsx` | orchestration: state and refresh, recovery, `/kimi-usage` command, sidebar block rendering |
 | `i18n.ts` | RU/EN translations, time and label formatting, compact and full modes |
 | `display.js` | quota bar `■■■□□□□□□□` |
-| `time-format.ts` | system 12/24-hour format and date format |
+| `time-format.ts` | `Intl` date/time formatting with an optional `locale` |
 | `refresh.ts` | "first display forces a refresh" policy and the minute clock |
-| `config.ts` | `showWhenInactive` setting (reads `kimi-usage.json`) |
+| `config.ts` | `showWhenInactive` and `locale` settings (reads `kimi-usage.json`) |
 | `*.test.js`, `*.test.ts` | tests for parsing, display, cache, config, and locale |
 
 ## Development
