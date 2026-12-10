@@ -4,6 +4,9 @@ import { createDateTimeFormatter } from "./time-format"
 
 const UPDATED_THRESHOLD_MS = 3 * REFRESH_INTERVAL_MS
 
+const formatDuration = (hours: number, minutes: number, hoursUnit: string, minutesUnit: string) =>
+  `${hours ? `${hours}${hoursUnit}` : ""}${hours && minutes ? " " : ""}${minutes || !hours ? `${minutes}${minutesUnit}` : ""}`
+
 type Quota = { usedRatio: number; resetTime: string | null }
 export type Snapshot = {
   status: string
@@ -19,10 +22,10 @@ const translations = {
     unauthorized: "Нет доступа к квоте",
     unavailable: "Квота недоступна",
     loading: "Загрузка квоты…",
-    fiveHours: (value: number) => `5 часов: осталось ${value}%`,
-    untilRefresh: (hours: number, minutes: number) => `До обновления: ${hours ? `${hours} ч` : ""}${hours && minutes ? " " : ""}${minutes ? `${minutes} мин` : ""}`,
-    windowTime: (value: string) => `Время окна: ${value}`,
+    fiveHoursCountdown: (value: number, countdown: string) => `5 часов: ${quotaBar(value)} ${countdown}`,
+    countdown: (minutes: number | null) => minutes === null ? "N/A" : formatDuration(Math.floor(minutes / 60), minutes % 60, " ч", " мин"),
     monthTotal: (value: number) => `Месяц: осталось ${value}%`,
+    monthTotalBar: (value: number) => `Месяц: ${quotaBar(value)} (${value}%)`,
     monthReset: (value: string) => `Сброс месячного лимита: ${value}`,
     updated: (value: string) => `Обновлено: ${value}`,
     stale: (value: string) => `${value} — данные устарели`,
@@ -34,10 +37,10 @@ const translations = {
     unauthorized: "Unable to access usage",
     unavailable: "Usage unavailable",
     loading: "Loading usage…",
-    fiveHours: (value: number) => `5 hours: ${value}% remaining`,
-    untilRefresh: (hours: number, minutes: number) => `Time until refresh: ${hours ? `${hours}h` : ""}${hours && minutes ? " " : ""}${minutes ? `${minutes}m` : ""}`,
-    windowTime: (value: string) => `Window time: ${value}`,
+    fiveHoursCountdown: (value: number, countdown: string) => `5 hours: ${quotaBar(value)} ${countdown}`,
+    countdown: (minutes: number | null) => minutes === null ? "N/A" : formatDuration(Math.floor(minutes / 60), minutes % 60, "h", "m"),
     monthTotal: (value: number) => `Monthly: ${value}% remaining`,
+    monthTotalBar: (value: number) => `Monthly: ${quotaBar(value)} (${value}%)`,
     monthReset: (value: string) => `Monthly reset: ${value}`,
     updated: (value: string) => `Updated: ${value}`,
     stale: (value: string) => `${value} — data is stale`,
@@ -71,20 +74,18 @@ export function createI18n(locale = systemLocale(), formatLocale?: string) {
     if (monthTotalExhausted(snapshot)) {
       const reset = monthTotal!.resetTime ? Date.parse(monthTotal!.resetTime) : NaN
       return [
-        text.monthTotal(remaining(monthTotal!)),
+        text.monthTotalBar(remaining(monthTotal!)),
         Number.isFinite(reset) ? text.monthReset(time(reset, now)) : null,
         snapshot.status !== "ok" ? text.stale(label(snapshot)) : null,
       ].filter(Boolean).join("\n")
     }
     const reset = fiveHour.resetTime ? Date.parse(fiveHour.resetTime) : NaN
-    const minutes = snapshot.status === "ok" && fiveHour.usedRatio > 0.5 && reset > now
-      ? Math.ceil((reset - now) / 60_000) : 0
+    const countdownMinutes = Number.isFinite(reset) ? Math.max(0, Math.ceil((reset - now) / 60_000)) : null
+    const countdown = text.countdown(countdownMinutes)
+    const value = remaining(fiveHour)
     return [
-      text.fiveHours(remaining(fiveHour)),
-      quotaBar(remaining(fiveHour)),
-      minutes ? text.untilRefresh(Math.floor(minutes / 60), minutes % 60) : null,
-      Number.isFinite(reset) ? text.windowTime(time(reset, now)) : null,
-      monthTotal ? text.monthTotal(remaining(monthTotal)) : null,
+      text.fiveHoursCountdown(value, countdown),
+      monthTotal ? text.monthTotalBar(remaining(monthTotal)) : null,
       snapshot.updatedAt !== null && now - snapshot.updatedAt >= UPDATED_THRESHOLD_MS ? text.updated(time(snapshot.updatedAt, now)) : null,
       snapshot.status !== "ok" ? text.stale(label(snapshot)) : null,
     ].filter(Boolean).join("\n")
@@ -99,9 +100,10 @@ export function createI18n(locale = systemLocale(), formatLocale?: string) {
       ].filter(Boolean).join("\n")
     }
     const reset = fiveHour.resetTime ? Date.parse(fiveHour.resetTime) : NaN
+    const countdownMinutes = Number.isFinite(reset) ? Math.max(0, Math.ceil((reset - now) / 60_000)) : null
+    const countdown = text.countdown(countdownMinutes)
     return [
-      text.fiveHours(remaining(fiveHour)),
-      Number.isFinite(reset) ? text.windowTime(time(reset, now)) : null,
+      text.fiveHoursCountdown(remaining(fiveHour), countdown),
       snapshot.status !== "ok" ? text.stale(label(snapshot)) : null,
     ].filter(Boolean).join("\n")
   }

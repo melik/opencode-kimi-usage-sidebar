@@ -14,11 +14,16 @@ function safeFormatter(locale: string | undefined, options: Intl.DateTimeFormatO
   }
 }
 
-export function createDateTimeFormatter(locale?: string): (value: string | number, now?: number) => string {
+export function createTimeFormatter(locale?: string): (value: string | number) => string {
   const timeFormatter = safeFormatter(locale, TIME_OPTIONS)
+  return (value) => timeFormatter.format(new Date(value))
+}
+
+export function createDateTimeFormatter(locale?: string): (value: string | number, now?: number) => string {
+  const formatTime = createTimeFormatter(locale)
   const dateTimeFormatter = safeFormatter(locale, DATE_TIME_OPTIONS)
   return (value, now = Date.now()) => {
     const date = new Date(value)
-    return sameDay(date, new Date(now)) ? timeFormatter.format(date) : dateTimeFormatter.format(date)
+    return sameDay(date, new Date(now)) ? formatTime(value) : dateTimeFormatter.format(date)
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { readFileSync } from "node:fs"
-import { createDateTimeFormatter } from "./time-format"
+import { createDateTimeFormatter, createTimeFormatter } from "./time-format"
 
 const timeOptions: Intl.DateTimeFormatOptions = { timeStyle: "short" }
 const dateTimeOptions: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" }
@@ -65,6 +65,25 @@ test("compares local day boundaries", () => {
   const justAfter = new Date(2026, 0, 2, 0, 1, 0).getTime()
   expect(format(justBefore, now)).toBe(new Intl.DateTimeFormat("en-US", dateTimeOptions).format(new Date(justBefore)))
   expect(format(justAfter, now)).toBe(new Intl.DateTimeFormat("en-US", timeOptions).format(new Date(justAfter)))
+})
+
+test("formats time-only even when the timestamp falls on another local day", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const tomorrow = new Date(2026, 0, 3, 18, 34, 0)
+  const yesterday = new Date(2026, 0, 1, 8, 5, 0)
+  const formatTime = createTimeFormatter("en-GB")
+  const formatDateTime = createDateTimeFormatter("en-GB")
+  for (const date of [tomorrow, yesterday]) {
+    expect(formatTime(date.getTime())).toBe(new Intl.DateTimeFormat("en-GB", timeOptions).format(date))
+    expect(formatTime(date.toISOString())).toBe(new Intl.DateTimeFormat("en-GB", timeOptions).format(date))
+    expect(formatTime(date.getTime())).not.toBe(formatDateTime(date.getTime(), now))
+  }
+})
+
+test("falls back to the runtime default locale for an invalid locale in time-only formatting", () => {
+  const tomorrow = new Date(2026, 0, 3, 18, 34, 0)
+  const formatTime = createTimeFormatter("invalid locale")
+  expect(formatTime(tomorrow.getTime())).toBe(new Intl.DateTimeFormat(undefined, timeOptions).format(tomorrow))
 })
 
 test("uses Intl only, without native OS override detection", () => {

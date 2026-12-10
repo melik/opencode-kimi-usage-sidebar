@@ -159,10 +159,10 @@ export function createTuiController(deps: TuiControllerDeps): () => void {
       const countdownActive = createMemo(() => {
         const snap = snapshot()
         const data = snap.data
-        if (snap.status !== "ok" || !data) return false
+        if (hidden() || snap.status !== "ok" || !data) return false
         if (data.monthTotal != null && data.monthTotal.usedRatio >= 1) return false
         const reset = data.fiveHour.resetTime ? Date.parse(data.fiveHour.resetTime) : NaN
-        return data.fiveHour.usedRatio > 0.5 && reset > now()
+        return reset > now()
       })
 
       createEffect(() => {
@@ -206,8 +206,7 @@ export function createTuiController(deps: TuiControllerDeps): () => void {
       })
 
       createEffect(() => {
-        const provider = selected()
-        if (!provider || !countdownActive()) return
+        if (!countdownActive()) return
         const stopClock = startDisplayClock(() => setNow(Date.now()))
         onCleanup(() => stopClock())
       })

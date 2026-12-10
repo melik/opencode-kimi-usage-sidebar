@@ -52,6 +52,7 @@ type ReactiveHarness = {
   readonly clockStarts: number
   readonly clockStops: number
   readonly renderRuns: () => number
+  tickClock: () => void
   runCommand: () => Promise<void>
   setProvider: (providerID: string) => void
   setModelID: (modelID: string) => void
@@ -80,6 +81,7 @@ function createReactiveHarness(
   const calls: ApiCall[] = []
   let clockStarts = 0
   let clockStops = 0
+  let clockUpdate: (() => void) | undefined
   let renderRuns = 0
   let render!: () => unknown
   let runCommand!: () => Promise<void>
@@ -129,9 +131,11 @@ function createReactiveHarness(
     Show,
     startDisplayClock: (update) => {
       clockStarts += 1
+      clockUpdate = update
       update()
       return () => {
         clockStops += 1
+        if (clockUpdate === update) clockUpdate = undefined
       }
     },
   }
@@ -160,6 +164,10 @@ function createReactiveHarness(
       return clockStops
     },
     renderRuns: () => renderRuns,
+    tickClock: () => {
+      if (!clockUpdate) throw new Error("display clock is not active")
+      clockUpdate()
+    },
     runCommand: () => runCommand(),
     setProvider: (providerID) => setModel((m) => ({ ...m, providerID })),
     setModelID: (modelID) => setModel((m) => ({ ...m, modelID })),
@@ -264,22 +272,25 @@ test("compact mode toggling Kimi to non-Kimi keeps the polled provider and does 
   expect(harness.clockStops).toBe(0)
 })
 
-test("the display clock runs only while a countdown is active", async () => {
-  const resetTime = new Date(Date.now() + 3_600_000).toISOString()
-  const activeCountdown: Snapshot = {
-    status: "ok",
+function clockSnapshot(
+  usedRatio = 0.6,
+  resetTime: string | null = new Date(Date.now() + 3_600_000).toISOString(),
+  status = "ok",
+): Snapshot {
+  return {
+    status,
     data: {
-      fiveHour: { usedRatio: 0.6, resetTime },
+      fiveHour: { usedRatio, resetTime },
       monthTotal: null,
       monthCode: null,
     },
     updatedAt: Date.now(),
   }
-  const noCountdown: Snapshot = {
-    status: "ok",
-    data: { fiveHour: { usedRatio: 0.4, resetTime: null }, monthTotal: null, monthCode: null },
-    updatedAt: Date.now(),
-  }
+}
+
+test("the display clock runs only while a countdown is active", async () => {
+  const activeCountdown = clockSnapshot()
+  const noCountdown = clockSnapshot(0.4, null)
 
   harness = createReactiveHarness({ showWhenInactive: true })
   await flush()
@@ -301,31 +312,96 @@ test("the display clock runs only while a countdown is active", async () => {
   await manual
   expect(harness.clockStarts).toBe(1)
   expect(harness.clockStops).toBe(1)
+})
 
-  // usedRatio exactly 0.5 (not > 0.5) and a non-ok status never start the clock.
-  const boundaries: Snapshot[] = [
-    {
-      status: "ok",
-      data: { fiveHour: { usedRatio: 0.5, resetTime }, monthTotal: null, monthCode: null },
-      updatedAt: Date.now(),
-    },
-    {
-      status: "unavailable",
-      data: { fiveHour: { usedRatio: 0.6, resetTime }, monthTotal: null, monthCode: null },
-      updatedAt: Date.now(),
-    },
+test("the display clock starts at or below 50% and in visible compact mode without API ticks", async () => {
+  const scenarios: Array<{ initial: Model; usedRatio: number }> = [
+    { initial: { providerID: "kimi-code-plan-global", modelID: "kimi-latest" }, usedRatio: 0.5 },
+    { initial: { providerID: "anthropic", modelID: "claude-opus" }, usedRatio: 0.25 },
   ]
-  for (const boundary of boundaries) {
+  for (const { initial, usedRatio } of scenarios) {
+    const local = createReactiveHarness({ showWhenInactive: true }, initial)
+    try {
+      await flush()
+      expect(local.calls).toHaveLength(1)
+      expect(local.clockStarts).toBe(0)
+
+      local.calls[0].result.resolve(clockSnapshot(usedRatio))
+      await flush()
+      expect(local.clockStarts).toBe(1)
+      expect(local.clockStops).toBe(0)
+
+      local.tickClock()
+      await flush()
+      expect(local.calls).toHaveLength(1)
+      expect(local.clockStarts).toBe(1)
+    } finally {
+      local.dispose()
+    }
+    expect(local.clockStops).toBe(1)
+    await flush()
+    expect(local.clockStarts).toBe(1)
+    expect(local.calls).toHaveLength(1)
+  }
+})
+
+test("the display clock stops when the block becomes hidden", async () => {
+  harness = createReactiveHarness({ showWhenInactive: false })
+  await flush()
+  harness.calls[0].result.resolve(clockSnapshot())
+  await flush()
+  expect(harness.clockStarts).toBe(1)
+  expect(harness.clockStops).toBe(0)
+
+  harness.setProvider("anthropic")
+  await flush()
+  expect(harness.clockStarts).toBe(1)
+  expect(harness.clockStops).toBe(1)
+  expect(harness.calls).toHaveLength(1)
+})
+
+test("the display clock stays off for loading, stale, missing, invalid, past, and exhausted data", async () => {
+  const future = new Date(Date.now() + 3_600_000).toISOString()
+  const exhausted = clockSnapshot(0.6, future)
+  exhausted.data!.monthTotal = { usedRatio: 1, resetTime: future }
+  const snapshots: Snapshot[] = [
+    clockSnapshot(0.6, future, "loading"),
+    clockSnapshot(0.6, future, "unavailable"),
+    clockSnapshot(0.6, future, "missing_key"),
+    { status: "ok", data: null, updatedAt: Date.now() },
+    clockSnapshot(0.6, null),
+    clockSnapshot(0.6, ""),
+    clockSnapshot(0.6, "invalid"),
+    clockSnapshot(0.6, new Date(Date.now() - 1).toISOString()),
+    clockSnapshot(0.6, new Date(Date.now()).toISOString()),
+    exhausted,
+  ]
+  for (const current of snapshots) {
     const local = createReactiveHarness({ showWhenInactive: true })
     try {
       await flush()
-      local.calls[0].result.resolve(boundary)
+      expect(local.clockStarts).toBe(0)
+      local.calls[0].result.resolve(current)
       await flush()
       expect(local.clockStarts).toBe(0)
+      expect(local.clockStops).toBe(0)
     } finally {
       local.dispose()
     }
   }
+})
+
+test("a disposed controller does not start a display clock for a late response", async () => {
+  const local = createReactiveHarness({ showWhenInactive: true })
+  await flush()
+  expect(local.calls).toHaveLength(1)
+  local.dispose()
+
+  local.calls[0].result.resolve(clockSnapshot())
+  await flush()
+  expect(local.clockStarts).toBe(0)
+  expect(local.clockStops).toBe(0)
+  expect(local.calls).toHaveLength(1)
 })
 
 const batchedResponse: Snapshot = {

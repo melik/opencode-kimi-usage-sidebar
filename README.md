@@ -4,7 +4,7 @@
 
 [Русская версия](https://github.com/melik/opencode-kimi-usage-sidebar/blob/main/README.ru.md)
 
-A local OpenCode plugin that shows the Kimi Code subscription quota in the sidebar next to the chat. When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, it displays full information. By default, the block is hidden when another model is selected; the `showWhenInactive` setting enables a compact mode for such models (percentage of the 5-hour window remaining and the window time). See "Configuration".
+A local OpenCode plugin that shows the Kimi Code subscription quota in the sidebar next to the chat. When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, it displays full information. By default, the block is hidden when another model is selected; the `showWhenInactive` setting enables a compact mode for such models (the 5-hour quota bar and countdown to reset). See "Configuration".
 
 The `/kimi-usage` command (also available in the command palette) forces a quota refresh and opens a window with details. If a model from the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected, the command refreshes the quota of that provider. If another provider is selected, `kimi-code-plan-global` is used by default.
 
@@ -14,20 +14,15 @@ With a Kimi model selected, the sidebar block shows full details:
 
 ```text
 Kimi subscription
-5 hours: 40% remaining
-■■■■■■□□□□
-Time until refresh: 1h 23m
-Window time: 14:32
-Monthly: 45% remaining
-Updated: 14:05
+5 hours: □□□□□□□□□□ 3h 37m
+Monthly: ■■■□□□□□□□ (70%)
 ```
 
 In compact mode (another model selected with `showWhenInactive: true`), only the essentials remain:
 
 ```text
 Kimi subscription
-5 hours: 40% remaining
-Window time: 14:32
+5 hours: □□□□□□□□□□ 3h 37m
 ```
 
 The title is bold (`text.base`), the body is muted (`text.muted`). The `/kimi-usage` command opens a dialog with the same full details.
@@ -68,15 +63,14 @@ The plugin consists of two parts that communicate via RPC (`@opencode/plugin/rpc
 
 - By default, it is shown only when a Kimi subscription provider is selected. With `showWhenInactive: true` it is always shown: full mode for Kimi, compact mode for the rest.
 - When the `kimi-code-plan-cn` or `kimi-code-plan-global` provider is selected (full mode, `details`):
-  - the percentage of the 5-hour window remaining and a bar of `■` (used) / `□` (remaining) characters;
-  - "Window time": the moment the 5-hour window resets;
-  - an "Until refresh" countdown, only if more than 50% of the window has been used and the reset time is known;
-  - the monthly quota (total), if the server returned it;
-  - the time of the last refresh.
-- When another provider is selected (compact mode, `compactDetails`): only the percentage of the 5-hour window remaining and "Window time"; no bar, monthly quotas, or countdown.
+  - one 5-hour line with a bar of `■` (used) / `□` (remaining) characters and the countdown to reset, without a percentage: `5 hours: □□□□□□□□□□ 3h 37m`;
+    if the reset time is missing or invalid, the countdown is `N/A`; if it is in the past or now, the countdown is `0m`;
+  - the monthly quota (total) with the same bar and remaining percentage, if the server returned it;
+  - the time of the last refresh, once it is at least three refresh intervals old.
+- When another provider is selected (compact mode, `compactDetails`): only the 5-hour bar and countdown, without a percentage or monthly quotas. A stale warning is appended when the status is not `ok`.
 - In compact mode (a non-Kimi provider is selected), the block is hidden entirely if the status is `missing_key` (no `KIMI_API_KEY`) or `unauthorized` (HTTP 401/403).
 - The first display of each provider in a new TUI **bypasses the cache** and triggers a forced request to the server. After that, data is refreshed automatically every 2 minutes.
-- The minute "clock" (`startDisplayClock`) starts only when a Kimi provider is selected; it recalculates the countdown once a minute, does not tick in compact mode, and does not call the API.
+- The minute "clock" (`startDisplayClock`) starts whenever the visible block has fresh `ok` data, a valid future 5-hour reset, and a non-exhausted monthly quota, in both full and compact modes and regardless of the used percentage. It recalculates the countdown once a minute and does not call the API.
 - Dates and times are formatted with `Intl.DateTimeFormat` using the optional `locale` from `kimi-usage.json` (or the `Intl` runtime default when `locale` is unset or invalid). If the timestamp falls on the same local day as the current time, only `{ timeStyle: "short" }` is used; for any other local day, `{ dateStyle: "short", timeStyle: "short" }` is used. Seconds are not added explicitly; the exact output (including the 12/24-hour cycle) is determined by `Intl`, with no `hourCycle` setting or OS-specific detection.
 - The title is highlighted in the theme's bold color (`text.base`), and the body in a muted one (`text.muted`).
 
