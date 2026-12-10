@@ -1,3 +1,4 @@
+export const REFRESH_INTERVAL_MS = 120_000
 export const RPC_UNAVAILABLE_DELAYS = [250, 500, 1000, 2000] as const
 
 export function isRpcUnavailable(error: unknown): boolean {

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest"
-import { createInitialRefreshPolicy, isRpcUnavailable, retryOnRpcUnavailable, startDisplayClock } from "./refresh"
+import { REFRESH_INTERVAL_MS, createInitialRefreshPolicy, isRpcUnavailable, retryOnRpcUnavailable, startDisplayClock } from "./refresh"
 import { createUsageService } from "./usage.js"
 
 test("initial refresh checks stay forced until the matching provider is marked done", () => {
@@ -74,7 +74,7 @@ test("the display clock ticks every minute and stops on cleanup", () => {
     vi.advanceTimersByTime(1)
     expect(ticks).toBe(2)
     stop()
-    vi.advanceTimersByTime(120_000)
+    vi.advanceTimersByTime(REFRESH_INTERVAL_MS)
     expect(ticks).toBe(2)
   } finally {
     vi.useRealTimers()

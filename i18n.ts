@@ -1,5 +1,8 @@
 import { quotaBar } from "./display.js"
-import { createDateFormatter, localeHour12, systemTimeLocale } from "./time-format"
+import { REFRESH_INTERVAL_MS } from "./refresh"
+import { createDateTimeFormatter } from "./time-format"
+
+const UPDATED_THRESHOLD_MS = 3 * REFRESH_INTERVAL_MS
 
 type Quota = { usedRatio: number; resetTime: string | null }
 export type Snapshot = {
@@ -49,21 +52,10 @@ export function systemLocale(env: Record<string, string | undefined> = process.e
   return env.LC_ALL || env.LC_MESSAGES || env.LANG || Intl.DateTimeFormat().resolvedOptions().locale
 }
 
-export function createI18n(
-  locale = systemLocale(),
-  hour12: boolean = localeHour12(systemTimeLocale()),
-  formatDate = createDateFormatter(),
-) {
+export function createI18n(locale = systemLocale(), formatLocale?: string) {
   const language = resolveLanguage(locale)
   const text = translations[language]
-  const formatClock = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit", hourCycle: hour12 ? "h12" : "h23" })
-  const time = (value: string | number, now: number) => {
-    const date = new Date(value)
-    const today = new Date(now)
-    const clock = formatClock.format(date)
-    const sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate()
-    return sameDay ? clock : `${formatDate(date)}, ${clock}`
-  }
+  const time = createDateTimeFormatter(formatLocale)
   const remaining = (quota: Quota) => Math.round(Math.max(0, Math.min(1, 1 - quota.usedRatio)) * 100)
   const monthTotalExhausted = (snapshot: Snapshot) =>
     snapshot.data?.monthTotal != null && snapshot.data.monthTotal.usedRatio >= 1
@@ -93,7 +85,7 @@ export function createI18n(
       minutes ? text.untilRefresh(Math.floor(minutes / 60), minutes % 60) : null,
       Number.isFinite(reset) ? text.windowTime(time(reset, now)) : null,
       monthTotal ? text.monthTotal(remaining(monthTotal)) : null,
-      snapshot.updatedAt !== null ? text.updated(time(snapshot.updatedAt, now)) : null,
+      snapshot.updatedAt !== null && now - snapshot.updatedAt >= UPDATED_THRESHOLD_MS ? text.updated(time(snapshot.updatedAt, now)) : null,
       snapshot.status !== "ok" ? text.stale(label(snapshot)) : null,
     ].filter(Boolean).join("\n")
   }

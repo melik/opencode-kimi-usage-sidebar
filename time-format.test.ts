@@ -1,38 +1,78 @@
 import { expect, test } from "vitest"
 import { readFileSync } from "node:fs"
-import { createDateFormatter, localeHour12, systemHour12, systemTimeLocale } from "./time-format"
+import { createDateTimeFormatter } from "./time-format"
 
-test("uses time locale independently of the language and normalizes POSIX locales", () => {
-  expect(systemTimeLocale({ LC_ALL: "de_DE.UTF-8", LC_TIME: "en_GB.UTF-8", LANG: "en_US.UTF-8" })).toBe("de_DE.UTF-8")
-  expect(systemTimeLocale({ LC_TIME: "en_GB.UTF-8", LANG: "en_US.UTF-8" })).toBe("en_GB.UTF-8")
-  const date = new Date(2026, 10, 8, 12)
-  expect(createDateFormatter("en_US.UTF-8")(date)).toBe("11/8/2026")
-  expect(createDateFormatter("en_GB.UTF-8", null)(date)).toBe("08/11/2026")
+const timeOptions: Intl.DateTimeFormatOptions = { timeStyle: "short" }
+const dateTimeOptions: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" }
+
+test("formats the same local day as time-only using the short time style", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const at = (hours: number, minutes: number) => new Date(2026, 0, 2, hours, minutes, 0).getTime()
+  const format = createDateTimeFormatter("en-US")
+  for (const [hours, minutes] of [[0, 4], [9, 30], [15, 4], [23, 59]]) {
+    const date = new Date(at(hours, minutes))
+    expect(format(at(hours, minutes), now)).toBe(new Intl.DateTimeFormat("en-US", timeOptions).format(date))
+  }
 })
 
-test("resolves the system hour cycle asynchronously with a locale fallback", async () => {
-  const pending = systemHour12()
-  expect(pending).toBeInstanceOf(Promise)
-  expect(typeof await pending).toBe("boolean")
-  expect(typeof await systemHour12()).toBe("boolean")
-  expect(localeHour12(systemTimeLocale())).toBeTypeOf("boolean")
+test("formats another local day as short date plus short time", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const yesterday = new Date(2026, 0, 1, 23, 30, 0).getTime()
+  const tomorrow = new Date(2026, 0, 3, 8, 15, 0).getTime()
+  const format = createDateTimeFormatter("en-US")
+  expect(format(yesterday, now)).toBe(new Intl.DateTimeFormat("en-US", dateTimeOptions).format(new Date(yesterday)))
+  expect(format(tomorrow, now)).toBe(new Intl.DateTimeFormat("en-US", dateTimeOptions).format(new Date(tomorrow)))
 })
 
-test("never blocks the date render path with synchronous child processes", () => {
+test("honors an explicit en-US format locale for both branches", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const today = new Date(2026, 0, 2, 15, 4, 0).getTime()
+  const other = new Date(2026, 10, 8, 12, 0, 0).getTime()
+  const format = createDateTimeFormatter("en-US")
+  expect(format(today, now)).toBe(new Intl.DateTimeFormat("en-US", timeOptions).format(new Date(today)))
+  expect(format(other, now)).toBe(new Intl.DateTimeFormat("en-US", dateTimeOptions).format(new Date(other)))
+})
+
+test("honors an explicit ru-RU format locale for both branches", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const today = new Date(2026, 0, 2, 15, 4, 0).getTime()
+  const other = new Date(2026, 10, 8, 12, 0, 0).getTime()
+  const format = createDateTimeFormatter("ru-RU")
+  expect(format(today, now)).toBe(new Intl.DateTimeFormat("ru-RU", timeOptions).format(new Date(today)))
+  expect(format(other, now)).toBe(new Intl.DateTimeFormat("ru-RU", dateTimeOptions).format(new Date(other)))
+})
+
+test("falls back to the runtime default locale for an invalid format locale on both branches", () => {
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime()
+  const today = new Date(2026, 0, 2, 15, 4, 0).getTime()
+  const other = new Date(2026, 10, 8, 12, 0, 0).getTime()
+  const format = createDateTimeFormatter("invalid locale")
+  expect(format(today, now)).toBe(new Intl.DateTimeFormat(undefined, timeOptions).format(new Date(today)))
+  expect(format(other, now)).toBe(new Intl.DateTimeFormat(undefined, dateTimeOptions).format(new Date(other)))
+})
+
+test("defaults now to the current time", () => {
+  const format = createDateTimeFormatter("en-US")
+  const result = format(Date.now())
+  expect(typeof result).toBe("string")
+  expect(result.length).toBeGreaterThan(0)
+})
+
+test("compares local day boundaries", () => {
+  const format = createDateTimeFormatter("en-US")
+  const now = new Date(2026, 0, 2, 0, 0, 0).getTime()
+  const justBefore = new Date(2026, 0, 1, 23, 59, 0).getTime()
+  const justAfter = new Date(2026, 0, 2, 0, 1, 0).getTime()
+  expect(format(justBefore, now)).toBe(new Intl.DateTimeFormat("en-US", dateTimeOptions).format(new Date(justBefore)))
+  expect(format(justAfter, now)).toBe(new Intl.DateTimeFormat("en-US", timeOptions).format(new Date(justAfter)))
+})
+
+test("uses Intl only, without native OS override detection", () => {
   const source = readFileSync(new URL("./time-format.ts", import.meta.url), "utf8")
-  expect(source).not.toContain("spawnSync")
-  expect(source).not.toContain("macDate")
-  expect(createDateFormatter("en_US.UTF-8")(new Date(2026, 10, 8, 12))).toBe("11/8/2026")
-})
-
-test("prefers the native system date and caches it, falling back when unavailable", () => {
-  let calls = 0
-  const date = new Date(2026, 10, 8, 12)
-  const native = createDateFormatter("en_US.UTF-8", () => { calls++; return "08.11.2026" })
-  expect(native(date)).toBe("08.11.2026")
-  expect(native(date)).toBe("08.11.2026")
-  expect(calls).toBe(1)
-  expect(createDateFormatter("en_US.UTF-8", () => undefined)(date)).toBe("11/8/2026")
-  expect(createDateFormatter("en_US.UTF-8", () => { throw new Error("unavailable") })(date)).toBe("11/8/2026")
-  expect(createDateFormatter("invalid locale", null)(date)).toBeTruthy()
+  expect(source).not.toContain("child_process")
+  expect(source).not.toContain("execFile")
+  expect(source).not.toContain("osascript")
+  expect(source).not.toContain("powershell")
+  expect(source).not.toContain("process.platform")
+  expect(source).not.toContain("datePattern")
 })

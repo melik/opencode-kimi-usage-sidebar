@@ -2,7 +2,7 @@ import type { JSX } from "@opentui/solid"
 import type { RGBA } from "@opentui/core"
 import { type Snapshot } from "./i18n"
 import { shouldHide } from "./config"
-import { createInitialRefreshPolicy, isRpcUnavailable, retryOnRpcUnavailable } from "./refresh"
+import { REFRESH_INTERVAL_MS, createInitialRefreshPolicy, isRpcUnavailable, retryOnRpcUnavailable } from "./refresh"
 
 const kimiProvider = (providerID: string | undefined) =>
   providerID === "kimi-code-plan-cn" || providerID === "kimi-code-plan-global" ? providerID : undefined
@@ -194,7 +194,7 @@ export function createTuiController(deps: TuiControllerDeps): () => void {
         if (recovery && recovery.isEffectCancelled !== isEffectCancelled) recovery = undefined
         activeEffect = { isEffectCancelled, signal: effectController.signal }
         void refresh(initialRefresh.shouldForce(provider), provider, isEffectCancelled, false, effectController.signal)
-        const timer = setInterval(() => void refresh(false, provider, isEffectCancelled, false, effectController.signal), 120_000)
+        const timer = setInterval(() => void refresh(false, provider, isEffectCancelled, false, effectController.signal), REFRESH_INTERVAL_MS)
         onCleanup(() => {
           cancelled = true
           disposeController.signal.removeEventListener("abort", abortOnDispose)
@@ -214,7 +214,7 @@ export function createTuiController(deps: TuiControllerDeps): () => void {
 
       return (
         <Show when={!hidden() && (selected() || (snapshot().status !== "missing_key" && snapshot().status !== "unauthorized"))}>
-          <box flexDirection="column" paddingTop={1}>
+          <box flexDirection="column">
             <text fg={theme.text.base}><b>{title}</b></text>
             <text fg={theme.text.muted}>
               {selected() ? i18n.details(snapshot(), now()) : i18n.compactDetails(snapshot(), now())}

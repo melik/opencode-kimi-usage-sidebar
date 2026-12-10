@@ -630,6 +630,15 @@ test("slot visibility: compact mode shows loading but hides missing_key and unau
   expect(harness.rendered().props.when).toBe(false)
 })
 
+test("sidebar slot renders the root box without top padding", async () => {
+  harness = await createHarness()
+  harness.mount()
+  const rootBox = harness.rendered().props.children as { type: unknown; props: Record<string, unknown> }
+  expect(rootBox.type).toBe("box")
+  expect(rootBox.props.flexDirection).toBe("column")
+  expect(rootBox.props).not.toHaveProperty("paddingTop")
+})
+
 test("background api.get calls receive an AbortSignal", async () => {
   harness = await createHarness()
   harness.mount()

@@ -18,6 +18,32 @@ describe("kimi-usage config", () => {
     expect(resolveConfig("junk")).toEqual({ showWhenInactive: false })
   })
 
+  test("defaults locale to undefined when missing or not a string", () => {
+    expect(resolveConfig({ showWhenInactive: true }).locale).toBeUndefined()
+    expect(resolveConfig({ locale: 7 }).locale).toBeUndefined()
+    expect(resolveConfig({ locale: null }).locale).toBeUndefined()
+    expect(resolveConfig({ locale: true }).locale).toBeUndefined()
+    expect(resolveConfig("junk").locale).toBeUndefined()
+    expect(resolveConfig(undefined).locale).toBeUndefined()
+  })
+
+  test("resolves valid locales and trims whitespace", () => {
+    expect(resolveConfig({ locale: "en-US" }).locale).toBe("en-US")
+    expect(resolveConfig({ locale: "ru-RU" }).locale).toBe("ru-RU")
+    expect(resolveConfig({ locale: " en-US " }).locale).toBe("en-US")
+    expect(resolveConfig({ locale: "  fr-FR" }).locale).toBe("fr-FR")
+  })
+
+  test("drops empty and whitespace-only locales", () => {
+    expect(resolveConfig({ locale: "" }).locale).toBeUndefined()
+    expect(resolveConfig({ locale: "   " }).locale).toBeUndefined()
+    expect(resolveConfig({ locale: "\t\n" }).locale).toBeUndefined()
+  })
+
+  test("ignores unknown config fields", () => {
+    expect(resolveConfig({ locale: "en-US", hour12: true, timezone: "UTC" })).toEqual({ showWhenInactive: false, locale: "en-US" })
+  })
+
   test("shouldHide hides inactive providers only when showWhenInactive is disabled", () => {
     const on: KimiUsageConfig = { showWhenInactive: true }
     const off: KimiUsageConfig = { showWhenInactive: false }

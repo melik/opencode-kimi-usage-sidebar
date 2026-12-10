@@ -2,7 +2,6 @@ import { Plugin } from "@opencode/plugin/tui"
 import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { KimiUsage } from "./rpc"
 import { createI18n, systemLocale } from "./i18n"
-import { systemHour12 } from "./time-format"
 import { startDisplayClock } from "./refresh"
 import { configFilePath, readConfigFile, resolveConfig } from "./config"
 import { createTuiController, type TuiControllerDeps } from "./tui-controller"
@@ -11,8 +10,7 @@ export default Plugin.define({
   id: "kimi-usage-tui",
   async setup(ctx) {
     const config = resolveConfig(await readConfigFile(configFilePath()))
-    const hour12 = await systemHour12()
-    const i18n = createI18n(systemLocale(), hour12)
+    const i18n = createI18n(systemLocale(), config.locale)
     return createTuiController({
       config,
       i18n,

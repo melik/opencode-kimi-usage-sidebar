@@ -4,9 +4,16 @@ import { join } from "node:path"
 
 export type KimiUsageConfig = {
   showWhenInactive: boolean
+  locale?: string
 }
 
 const DEFAULTS: KimiUsageConfig = { showWhenInactive: false }
+
+function normalizeLocale(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
 
 function pickBoolean(value: unknown): boolean | undefined {
   return typeof value === "boolean" ? value : undefined
@@ -17,9 +24,15 @@ function showWhenInactiveFrom(value: unknown): boolean | undefined {
   return pickBoolean((value as Record<string, unknown>).showWhenInactive)
 }
 
+function localeFrom(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined
+  return normalizeLocale((value as Record<string, unknown>).locale)
+}
+
 export function resolveConfig(file: unknown): KimiUsageConfig {
   return {
     showWhenInactive: showWhenInactiveFrom(file) ?? DEFAULTS.showWhenInactive,
+    locale: localeFrom(file),
   }
 }
 
