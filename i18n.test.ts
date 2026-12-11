@@ -43,7 +43,7 @@ describe("Kimi usage language", () => {
     expect(ru.title).toBe("Подписка Kimi")
     expect(ru.command).toBe("Kimi: обновить квоту")
     const ruDetails = ru.details(snapshot, now)
-    expect(ruDetails).toBe("5 часов: ■■■■■■■■□□ 3 ч 5 мин\nМесяц: ■■■■■□□□□□ (48%)")
+    expect(ruDetails).toBe("5 часов: ■■■■■■■■□□ 3 ч 5 мин\nМесяц:   ■■■■■□□□□□ (48%)")
     expect(ruDetails).not.toContain("осталось 15%")
     expect(ruDetails).not.toContain("осталось 48%")
     expect(ruDetails.split("\n").some((line) => /^[■□]+$/.test(line))).toBe(false)
@@ -65,6 +65,10 @@ describe("Kimi usage language", () => {
       expect(i18n.details(snapshot)).not.toContain("15:04:05")
     }
     expect(createI18n("de-DE", "en-GB").details(snapshot, now)).toBe(enDetails)
+    for (const output of [ruDetails, enDetails]) {
+      const [fiveHourLine, monthlyLine] = output.split("\n")
+      expect(fiveHourLine.search(/[■□]/)).toBe(monthlyLine.search(/[■□]/))
+    }
   })
 
   test("formats time via the format locale, not the display language", () => {
@@ -182,7 +186,7 @@ describe("Kimi usage language", () => {
       const exhausted = withFiveHour(0.52, resetDate.toISOString())
       exhausted.data!.monthTotal = { usedRatio: 1, resetTime: null }
       expect(createI18n("en-US", "en-GB").details(exhausted, now)).toBe("Monthly: ■■■■■■■■■■ (0%)")
-      expect(createI18n("ru-RU", "en-GB").details(exhausted, now)).toBe("Месяц: ■■■■■■■■■■ (0%)")
+      expect(createI18n("ru-RU", "en-GB").details(exhausted, now)).toBe("Месяц:   ■■■■■■■■■■ (0%)")
     })
 
     test("removes translations made unused by the final format", () => {
@@ -205,7 +209,7 @@ describe("Kimi usage language", () => {
     const ru = createI18n("ru-RU", "en-GB")
     const en = createI18n("en-US", "en-GB")
     const ruDetails = ru.details(exhausted)
-    expect(ruDetails).toContain("Месяц: ■■■■■■■■■■ (0%)")
+    expect(ruDetails).toContain("Месяц:   ■■■■■■■■■■ (0%)")
     expect(ruDetails).not.toContain("осталось 0%")
     expect(ruDetails).not.toContain("Месяц, общий")
     expect(ruDetails).toContain("Сброс месячного лимита:")

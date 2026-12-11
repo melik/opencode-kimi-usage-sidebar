@@ -25,7 +25,7 @@ const translations = {
     fiveHoursCountdown: (value: number, countdown: string) => `5 часов: ${quotaBar(value)} ${countdown}`,
     countdown: (minutes: number | null) => minutes === null ? "N/A" : formatDuration(Math.floor(minutes / 60), minutes % 60, " ч", " мин"),
     monthTotal: (value: number) => `Месяц: осталось ${value}%`,
-    monthTotalBar: (value: number) => `Месяц: ${quotaBar(value)} (${value}%)`,
+    monthTotalBar: (value: number) => `Месяц:   ${quotaBar(value)} (${value}%)`,
     monthReset: (value: string) => `Сброс месячного лимита: ${value}`,
     updated: (value: string) => `Обновлено: ${value}`,
     stale: (value: string) => `${value} — данные устарели`,
