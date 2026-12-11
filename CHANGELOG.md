@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com), and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-11
+
+### Fixed
+
+- The 5-hour and monthly quota bars now start at the same column in the Russian interface, with English output unchanged.
+
+### Commits
+
+- `fa7546d`: Align Russian quota bars
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
